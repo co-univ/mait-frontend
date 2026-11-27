@@ -1,6 +1,5 @@
-import clsx from "clsx";
-import { useState } from "react";
-import { GAP } from "./constants";
+import { useEffect, useState } from "react";
+import type { QuestionNavigationVirtualItem } from "./useQuestionNavigationLayout";
 
 //
 //
@@ -20,8 +19,10 @@ interface QuestionNavigationListProps<T> {
 	activeQuestionId?: number;
 	orientation: "vertical" | "horizontal";
 	questions: T[];
+	virtualItems: QuestionNavigationVirtualItem[];
+	totalSize: number;
+	buttonSize: number;
 	listRef: React.RefObject<HTMLDivElement | null>;
-	gap?: number;
 	renderQuestionNavigationButton: (
 		props: QuestionNavigationButtonRenderProps<T>,
 	) => React.ReactNode;
@@ -35,8 +36,10 @@ const QuestionNavigationList = <T extends { id: number }>({
 	questions,
 	activeQuestionId,
 	orientation,
+	virtualItems,
+	totalSize,
+	buttonSize,
 	listRef,
-	gap = GAP,
 	renderQuestionNavigationButton,
 }: QuestionNavigationListProps<T>) => {
 	const [hoveredQuestionId, setHoveredQuestionId] = useState<number | null>(
@@ -45,30 +48,52 @@ const QuestionNavigationList = <T extends { id: number }>({
 
 	const isVertical = orientation === "vertical";
 
+	//
+	// Reset hover state when hovered question is unmounted, because mouseleave is not fired on unmount
+	//
+	useEffect(() => {
+		if (hoveredQuestionId === null) {
+			return;
+		}
+
+		const isHoveredQuestionMounted = virtualItems.some(
+			({ index }) => questions[index]?.id === hoveredQuestionId,
+		);
+
+		if (!isHoveredQuestionMounted) {
+			setHoveredQuestionId(null);
+		}
+	}, [hoveredQuestionId, virtualItems, questions]);
+
 	return (
-		<div
-			ref={listRef}
-			className={clsx("overflow-hidden scrollbar-hide", {
-				"overflow-y-hidden overflow-x-hidden": isVertical,
-				"overflow-x-hidden overflow-y-hidden": !isVertical,
-			})}
-		>
+		<div ref={listRef} className="overflow-hidden scrollbar-hide">
 			<div
-				className={clsx("flex", {
-					"flex-col": isVertical,
-					"flex-row": !isVertical,
-				})}
+				className="relative"
 				style={{
-					gap: `${gap}px`,
+					width: isVertical ? buttonSize : totalSize,
+					height: isVertical ? totalSize : buttonSize,
 				}}
 			>
-				{questions.map((question, index) => {
+				{virtualItems.map(({ index, offset }) => {
+					const question = questions[index];
+
+					if (!question) {
+						return null;
+					}
+
 					const isActive =
 						activeQuestionId !== undefined && question.id === activeQuestionId;
 					const isMouseOver = hoveredQuestionId === question.id;
 
 					return (
-						<div key={question.id}>
+						<div
+							key={question.id}
+							className="absolute"
+							style={{
+								top: isVertical ? offset : 0,
+								left: isVertical ? 0 : offset,
+							}}
+						>
 							{renderQuestionNavigationButton({
 								questions,
 								question,

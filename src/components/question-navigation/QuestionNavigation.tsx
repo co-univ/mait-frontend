@@ -12,7 +12,9 @@ import QuestionNavigationDirectionButton from "./QuestionNavigationDirectionButt
 import QuestionNavigationList, {
 	type QuestionNavigationButtonRenderProps,
 } from "./QuestionNavigationList";
-import useQuestionNavigationLayout from "./useQuestionNavigationLayout";
+import useQuestionNavigationLayout, {
+	type QuestionNavigationRange,
+} from "./useQuestionNavigationLayout";
 
 //
 //
@@ -22,7 +24,13 @@ export interface QuestionNavigationRef {
 	scrollUp: () => void;
 	scrollDown: () => void;
 	scrollToBottom: () => void;
-	getVisibleRange: () => { startIndex: number; endIndex: number };
+	getVisibleRange: () => QuestionNavigationRange;
+}
+
+export interface QuestionNavigationDirectionButtonRenderProps {
+	visibleRange: QuestionNavigationRange;
+	canScroll: boolean;
+	onClick: () => void;
 }
 
 interface QuestionNavigationProps<T> {
@@ -33,8 +41,12 @@ interface QuestionNavigationProps<T> {
 	size?: QuestionNavigationSize;
 	questions: T[];
 	onQuestionAdd?: () => void;
-	renderUpButton?: () => React.ReactNode;
-	renderDownButton?: () => React.ReactNode;
+	renderUpButton?: (
+		props: QuestionNavigationDirectionButtonRenderProps,
+	) => React.ReactNode;
+	renderDownButton?: (
+		props: QuestionNavigationDirectionButtonRenderProps,
+	) => React.ReactNode;
 	renderQuestionNavigationButton: (
 		props: QuestionNavigationButtonRenderProps<T>,
 	) => React.ReactNode;
@@ -62,6 +74,9 @@ const QuestionNavigation = <T extends { id: number }>({
 	const {
 		canScrollUp,
 		canScrollDown,
+		visibleRange,
+		virtualItems,
+		totalSize,
 		containerRef,
 		listRef,
 		handleScrollUp,
@@ -91,22 +106,27 @@ const QuestionNavigation = <T extends { id: number }>({
 	 *
 	 */
 	const renderDirectionButton = (direction: "up" | "down") => {
-		if (direction === "up" && renderUpButton) {
-			return renderUpButton();
-		}
-
-		if (direction === "down" && renderDownButton) {
-			return renderDownButton();
-		}
-
 		const isUp = direction === "up";
-		const canScroll = isUp ? canScrollUp : canScrollDown;
-		const onClick = isUp ? handleScrollUp : handleScrollDown;
+
+		const directionButtonRenderProps: QuestionNavigationDirectionButtonRenderProps =
+			{
+				visibleRange,
+				canScroll: isUp ? canScrollUp : canScrollDown,
+				onClick: isUp ? handleScrollUp : handleScrollDown,
+			};
+
+		const renderCustomDirectionButton = isUp
+			? renderUpButton
+			: renderDownButton;
+
+		if (renderCustomDirectionButton) {
+			return renderCustomDirectionButton(directionButtonRenderProps);
+		}
 
 		return (
 			<QuestionNavigationDirectionButton
-				onClick={onClick}
-				disabled={!canScroll}
+				onClick={directionButtonRenderProps.onClick}
+				disabled={!directionButtonRenderProps.canScroll}
 			>
 				{isVertical && isUp && <ChevronsUp />}
 				{isVertical && !isUp && <ChevronsDown />}
@@ -167,8 +187,10 @@ const QuestionNavigation = <T extends { id: number }>({
 				activeQuestionId={activeQuestionId}
 				orientation={orientation}
 				questions={questions}
+				virtualItems={virtualItems}
+				totalSize={totalSize}
+				buttonSize={buttonSize}
 				listRef={listRef}
-				gap={gap}
 				renderQuestionNavigationButton={renderQuestionNavigationButton}
 			/>
 

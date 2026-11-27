@@ -1,11 +1,10 @@
 import clsx from "clsx";
 import { ChevronsDown, ChevronsUp, SquareMinus } from "lucide-react";
-import { useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import type { QuestionResponseType } from "@/app.constants";
 import QuestionNavigation, {
 	QuestionNavigationButton,
-	type QuestionNavigationRef,
+	type QuestionNavigationDirectionButtonRenderProps,
 } from "@/components/question-navigation";
 import QuestionNavigationDirectionButton from "@/components/question-navigation/QuestionNavigationDirectionButton";
 import type { QuestionNavigationButtonRenderProps } from "@/components/question-navigation/QuestionNavigationList";
@@ -31,8 +30,6 @@ const CreationQuestionNavigation = ({
 	questionSetId,
 	questionId,
 }: CreationQuestionNavigationProps) => {
-	const questionNavigationRef = useRef<QuestionNavigationRef>(null);
-
 	const { questions, addQuestion, deleteQuestion, invalidQuestions } =
 		useCreationQuestionSet({
 			questionSetId,
@@ -65,19 +62,10 @@ const CreationQuestionNavigation = ({
 	/**
 	 *
 	 */
-	const renderQuestoinNaivigationUpButton = () => {
-		const visibleRange = questionNavigationRef.current?.getVisibleRange();
-
-		if (!visibleRange) {
-			return (
-				<QuestionNavigationDirectionButton
-					onClick={() => questionNavigationRef.current?.scrollUp()}
-				>
-					<ChevronsUp />
-				</QuestionNavigationDirectionButton>
-			);
-		}
-
+	const renderQuestionNavigationUpButton = ({
+		visibleRange,
+		onClick,
+	}: QuestionNavigationDirectionButtonRenderProps) => {
 		const hasInvalidAbove = invalidQuestions?.some((invalidQuestion) => {
 			const index = questions?.findIndex(
 				(question) => question.id === invalidQuestion.questionId,
@@ -89,7 +77,7 @@ const CreationQuestionNavigation = ({
 
 		return (
 			<QuestionNavigationDirectionButton
-				onClick={() => questionNavigationRef.current?.scrollUp()}
+				onClick={onClick}
 				className={clsx({
 					"border !border-color-point-50": hasInvalidAbove,
 				})}
@@ -102,19 +90,10 @@ const CreationQuestionNavigation = ({
 	/**
 	 *
 	 */
-	const renderQuestoinNavigationDownButton = () => {
-		const visibleRange = questionNavigationRef.current?.getVisibleRange();
-
-		if (!visibleRange) {
-			return (
-				<QuestionNavigationDirectionButton
-					onClick={() => questionNavigationRef.current?.scrollDown()}
-				>
-					<ChevronsDown />
-				</QuestionNavigationDirectionButton>
-			);
-		}
-
+	const renderQuestionNavigationDownButton = ({
+		visibleRange,
+		onClick,
+	}: QuestionNavigationDirectionButtonRenderProps) => {
 		const hasInvalidBelow = invalidQuestions?.some((invalidQuestion) => {
 			const index = questions?.findIndex(
 				(question) => question.id === invalidQuestion.questionId,
@@ -126,7 +105,7 @@ const CreationQuestionNavigation = ({
 
 		return (
 			<QuestionNavigationDirectionButton
-				onClick={() => questionNavigationRef.current?.scrollDown()}
+				onClick={onClick}
 				className={clsx({
 					"border !border-color-point-50": hasInvalidBelow,
 				})}
@@ -188,13 +167,12 @@ const CreationQuestionNavigation = ({
 
 	return (
 		<QuestionNavigation
-			ref={questionNavigationRef}
 			hasAddButton
 			questions={questions ?? []}
 			activeQuestionId={questionId}
 			onQuestionAdd={addQuestion}
-			renderUpButton={renderQuestoinNaivigationUpButton}
-			renderDownButton={renderQuestoinNavigationDownButton}
+			renderUpButton={renderQuestionNavigationUpButton}
+			renderDownButton={renderQuestionNavigationDownButton}
 			renderQuestionNavigationButton={renderQuestionNavigationButton}
 		/>
 	);
