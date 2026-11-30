@@ -15,7 +15,7 @@ export interface paths {
         get: operations["getQuestionSet"];
         /**
          * 문제 셋을 최종 저장 API
-         * @description 문제 셋을 제작 완료 상태로 변경
+         * @description 팀의 MAKER/OWNER가 MAKING 상태의 문제 셋을 제작 완료한다. 시작 전(BEFORE) 문제 셋의 모드 변경은 solve-mode API를 사용한다.
          */
         put: operations["completeQuestionSet"];
         post?: never;
@@ -1047,7 +1047,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 팀 가입 회원 목록 반환 API */
+        /**
+         * 팀 가입 회원 목록 반환 API
+         * @description 해당 팀의 멤버만 조회할 수 있습니다.
+         */
         get: operations["getTeamUsers"];
         put?: never;
         post?: never;
@@ -1104,7 +1107,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 초대 링크 목록 반환 API */
+        /**
+         * 초대 링크 목록 반환 API
+         * @description 해당 팀의 OWNER·MAKER만 조회할 수 있습니다.
+         */
         get: operations["getTeamInvitations"];
         put?: never;
         post?: never;
@@ -1161,7 +1167,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 팀 가입 승인 대기 회원 목록 반환 API */
+        /**
+         * 팀 가입 승인 대기 회원 목록 반환 API
+         * @description 해당 팀의 OWNER·MAKER만 조회할 수 있습니다.
+         */
         get: operations["getTeamApplicants"];
         put?: never;
         post?: never;
@@ -1518,7 +1527,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/policies/unchecked/{userId}": {
+    "/api/v1/policies/unchecked": {
         parameters: {
             query?: never;
             header?: never;
@@ -1773,7 +1782,10 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
-        /** 초대 링크 삭제 API */
+        /**
+         * 초대 링크 삭제 API
+         * @description 초대 링크가 속한 팀의 OWNER·MAKER만 폐기할 수 있습니다.
+         */
         delete: operations["deleteTeamInvitation"];
         options?: never;
         head?: never;
@@ -2389,11 +2401,6 @@ export interface components {
             type: "OrderingQuestionSubmitApiRequest";
         } & Omit<WithRequired<components["schemas"]["QuestionAnswerSubmitApiRequest"], "submitAnswers">, "type">;
         QuestionAnswerSubmitApiRequest: {
-            /**
-             * Format: int64
-             * @description 문제 PK, 추후에 삭제 예정, 학습모드의 경우 해당 필드를 입력하지 않아도 무관
-             */
-            userId?: number;
             submitAnswers?: components["schemas"]["FillBlankQuestionSubmitAnswer"] | components["schemas"]["MultipleQuestionSubmitAnswer"] | components["schemas"]["OrderingQuestionSubmitAnswer"] | components["schemas"]["ShortQuestionSubmitAnswer"];
             type: string;
         };
@@ -5952,9 +5959,7 @@ export interface operations {
                 timing: "SIGN_UP";
             };
             header?: never;
-            path: {
-                userId: number;
-            };
+            path?: never;
             cookie?: never;
         };
         requestBody?: never;
