@@ -5,6 +5,7 @@
 	"private": true,
 	"type": "module",
 	"scripts": {
+		"test:auth-refresh": "node --test tools/auth-refresh.test.mjs",
 		"build": "pnpm run build:tokens && rsbuild build",
 		"build:tokens": "node tools/simple-tokens-parser.cjs",
 		"dev": "pnpm run build:tokens && rsbuild dev --open",
@@ -65,6 +66,7 @@
 		"@types/react-lottie": "^1.2.10",
 		"autoprefixer": "^10.4.21",
 		"dotenv": "^17.2.1",
+		"jiti": "2.4.2",
 		"openapi-typescript": "^7.9.1",
 		"postcss": "^8.5.6",
 		"postcss-loader": "^8.1.1",
