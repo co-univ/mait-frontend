@@ -1,48 +1,42 @@
 import createClient, { type Middleware } from "openapi-fetch";
 import type { paths } from "@/libs/types/api";
 
-//
-//
-//
-
 const API_BASE_URL = process.env.PUBLIC_BASE_URL || "";
 
-//
-//
-//
+let pendingRefresh: Promise<string | null> | undefined;
+let lastRefresh: { previous: string; current: string } | undefined;
+const retryBodies = new WeakMap<Request, Request>();
 
-let isRefreshing = false; // 리프레시 락 flag
-let refreshSubscribers: ((token: string) => void)[] = []; // reissue가 완료될 때까지 기다리는 요청들
-
-/**
- * reissue 완료 후 대기 중이던 요청들에 새 토큰 전달
- * @param token 새로 발급된 액세스 토큰
- */
-const notifySubscribers = (token: string) => {
-	refreshSubscribers.forEach((callback) => callback(token));
-	refreshSubscribers = [];
-};
-
-/**
- * 새 토큰으로 교체해서 기존 요청 재시도
- * @param request 재시도할 원본 요청
- * @param token 새로 발급된 액세스 토큰
- * @returns 새 토큰으로 재시도한 요청의 Response
- */
-const retryWithToken = (request: Request, token: string) => {
-	const newRequest = new Request(request, {
-		headers: new Headers(request.headers),
-	});
-	newRequest.headers.set("Authorization", `Bearer ${token}`);
-	return fetch(newRequest);
-};
-
-//
-//
-//
+async function refreshAccessToken(
+	originalToken: string,
+): Promise<string | null> {
+	try {
+		const response = await fetch(`${API_BASE_URL}/api/v1/auth/reissue`, {
+			method: "POST",
+			credentials: "include",
+		});
+		const newToken = response.headers.get("Authorization")?.trim();
+		if (!response.ok || !newToken) {
+			throw new Error("액세스 토큰을 재발급할 수 없습니다.");
+		}
+		if (localStorage.getItem("token") !== originalToken) {
+			return null;
+		}
+		localStorage.setItem("token", newToken);
+		lastRefresh = { previous: originalToken, current: newToken };
+		return newToken;
+	} catch {
+		if (localStorage.getItem("token") === originalToken) {
+			lastRefresh = undefined;
+			localStorage.removeItem("token");
+			window.location.href = "/login";
+		}
+		return null;
+	}
+}
 
 const authMiddleware: Middleware = {
-	async onRequest({ request }) {
+	onRequest({ request }) {
 		if (request.url.includes("/auth/access-token")) {
 			return request;
 		}
@@ -50,61 +44,50 @@ const authMiddleware: Middleware = {
 		const token = localStorage.getItem("token");
 		if (token) {
 			request.headers.set("Authorization", `Bearer ${token}`);
+			if (request.body) {
+				// fetch가 본문을 소비하기 전에 재시도용 사본을 보관한다.
+				retryBodies.set(request, request.clone());
+			}
 		}
-
 		return request;
 	},
 
 	async onResponse({ request, response }) {
-		if (request.url.includes("/auth/reissue")) {
+		const retry = retryBodies.get(request) ?? request;
+		retryBodies.delete(request);
+		if (response.status !== 401 || request.url.includes("/auth/reissue")) {
 			return response;
 		}
 
-		if (response.status !== 401) {
+		const errorData = await response
+			.clone()
+			.json()
+			.catch(() => null);
+		if (errorData?.code !== "A-003") {
 			return response;
 		}
 
-		const errorData = await response.clone().json();
-		if (errorData.code !== "A-003") {
-			return response;
-		}
+		const authorization = request.headers.get("Authorization");
+		const currentToken = localStorage.getItem("token");
+		if (!currentToken) return response;
 
-		// 이미 리이슈 진행 중이면 완료될 때까지 대기 후 새 토큰으로 재시도
-		if (isRefreshing) {
-			return new Promise<Response>((resolve) => {
-				refreshSubscribers.push((newToken) =>
-					resolve(retryWithToken(request, newToken)),
-				);
+		let retryToken = currentToken;
+		if (authorization === `Bearer ${currentToken}`) {
+			pendingRefresh ??= refreshAccessToken(currentToken).finally(() => {
+				pendingRefresh = undefined;
 			});
+			const issued = await pendingRefresh;
+			if (!issued || issued !== localStorage.getItem("token")) return response;
+			retryToken = issued;
+		} else if (
+			lastRefresh?.current !== currentToken ||
+			authorization !== `Bearer ${lastRefresh.previous}`
+		) {
+			return response;
 		}
 
-		isRefreshing = true;
-
-		try {
-			const res = await fetch(`${API_BASE_URL}/api/v1/auth/reissue`, {
-				method: "POST",
-				headers: {
-					"Content-Type": "application/json",
-					Authorization: `Bearer ${localStorage.getItem("token")}`,
-				},
-				credentials: "include",
-			});
-
-			const newToken = res.headers.get("Authorization") || "";
-			localStorage.setItem("token", newToken);
-
-			notifySubscribers(newToken);
-
-			return retryWithToken(request, newToken);
-		} catch {
-			refreshSubscribers = [];
-			localStorage.removeItem("token");
-			window.location.href = "/login";
-		} finally {
-			isRefreshing = false;
-		}
-
-		return response;
+		retry.headers.set("Authorization", `Bearer ${retryToken}`);
+		return fetch(retry);
 	},
 };
 

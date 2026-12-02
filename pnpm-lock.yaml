@@ -144,6 +144,9 @@ importers:
       dotenv:
         specifier: ^17.2.1
         version: 17.2.1
+      jiti:
+        specifier: 2.4.2
+        version: 2.4.2
       openapi-typescript:
         specifier: ^7.9.1
         version: 7.9.1(typescript@5.8.3)
