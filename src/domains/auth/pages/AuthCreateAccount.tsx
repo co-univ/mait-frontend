@@ -7,6 +7,7 @@ import { apiClient } from "@/libs/api";
 import type { LatestPoliciesApiResponse } from "@/libs/types";
 import { AUTH_ROUTE_PATH } from "../auth.routes";
 import AuthCard from "../components/AuthCard";
+import AuthGoogleLogin from "../components/AuthGoogleLogin";
 import AuthTerms from "../components/AuthTerms";
 
 //
@@ -35,6 +36,8 @@ const AuthCreateAccount = () => {
 	const [termChecks, setTermChecks] = useState<TERM_CHECK_TYPE[]>([]);
 
 	const navigate = useNavigate();
+	const [loginMessage, setLoginMessage] = useState("");
+	const [errorMessage, setErrorMessage] = useState("");
 
 	/**
 	 *
@@ -94,6 +97,7 @@ const AuthCreateAccount = () => {
 	 */
 	const handleButtonClick = async () => {
 		try {
+			setErrorMessage("");
 			const response = await apiClient.POST("/api/v1/users/sign-up", {
 				body: {
 					nickname: nickname,
@@ -101,6 +105,18 @@ const AuthCreateAccount = () => {
 				},
 			});
 			
+			if (!response.response.ok) {
+				const error: unknown = response.error;
+				const code = error && typeof error === "object" && "code" in error ? error.code : undefined;
+				if (code === "SU-003") {
+					setLoginMessage("가입은 완료됐지만 로그인하지 못했어요. Google로 로그인해 주세요.");
+				} else if (code === "SU-002") {
+					setLoginMessage("이미 가입된 계정이에요. Google로 로그인해 주세요.");
+				} else {
+					setErrorMessage("가입을 완료하지 못했어요. 다시 시도해 주세요.");
+				}
+				return;
+			}
 			const accessToken = response.response.headers.get("access_token");
 			if (accessToken) {
 				localStorage.setItem("token", accessToken);
@@ -109,8 +125,8 @@ const AuthCreateAccount = () => {
 			if (response.data?.isSuccess) {
 				navigate(AUTH_ROUTE_PATH.ACCOUNT_CREATE_SUCCESS);
 			}
-		} catch (error) {
-			console.error("계정 생성하기 실패: ", error);
+		} catch {
+			setErrorMessage("가입 결과를 확인할 수 없어요. 다시 시도해 주세요.");
 		}
 	};
 
@@ -119,6 +135,15 @@ const AuthCreateAccount = () => {
 		getRandomNickname();
 		getAgreementList();
 	}, []);
+
+	if (loginMessage) {
+		return (
+			<AuthCard title="Google 로그인">
+				<p role="status">{loginMessage}</p>
+				<AuthGoogleLogin />
+			</AuthCard>
+		);
+	}
 
 	return (
 		<AuthCard title="계정 생성하기">
@@ -172,6 +197,7 @@ const AuthCreateAccount = () => {
 				termChecks={termChecks}
 				setTermChecks={setTermChecks}
 			/>
+			{errorMessage && <p role="alert">{errorMessage}</p>}
 			<Button
 				className="bg-primary-50 h-[50px] w-full flex justify-center text-alpha-white100"
 				item={<p>계정 생성하기</p>}
